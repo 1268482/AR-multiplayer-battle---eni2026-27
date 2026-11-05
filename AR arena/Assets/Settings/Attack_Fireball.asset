@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e36cb7f8c8c582b4b8b4c166d6647f9d, type: 3}
+  m_Name: Attack_Fireball
+  m_EditorClassIdentifier: Assembly-CSharp::ARArena.Combat.AttackData
+  m_AttackName: Flame Burst
+  m_Description: Hurls a homing fireball projectile towards the enemy.
+  m_Icon: {fileID: 0}
+  m_AttackType: 1
+  m_BaseDamage: 35
+  m_CriticalChance: 0.25
+  m_CriticalMultiplier: 2
+  m_CooldownTime: 2.5
+  m_StaminaCost: 25
+  m_Range: 18
+  m_WindupDelay: 0.2
+  m_AllowCharging: 1
+  m_MaxChargeTime: 1.5
+  m_MaxChargeDamageMultiplier: 2.5
+  m_AnimationTrigger: Attack
+  m_ProjectilePrefab: {fileID: 0}
+  m_ProjectileSpeed: 14
+  m_CastVfxPrefab: {fileID: 0}
+  m_ImpactVfxPrefab: {fileID: 0}
+  m_CastAudio: {fileID: 0}
+  m_HitAudio: {fileID: 0}

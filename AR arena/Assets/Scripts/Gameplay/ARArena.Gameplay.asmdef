@@ -1,0 +1,25 @@
+{
+  "name": "ARArena.Gameplay",
+  "references": [
+    "ARArena.BattleCore",
+    "ARArena.Networking",
+    "ARArena.Combat",
+    "ARArena.UI",
+    "Fusion.Unity",
+    "Unity.TextMeshPro"
+  ],
+  "optionalUnityReferences": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Fusion.Runtime.dll",
+    "Fusion.Common.dll",
+    "Fusion.Log.dll"
+  ],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e36cb7f8c8c582b4b8b4c166d6647f9d, type: 3}
+  m_Name: Attack_Bite
+  m_EditorClassIdentifier: Assembly-CSharp::ARArena.Combat.AttackData
+  m_AttackName: Bite & Claw
+  m_Description: A swift physical melee swipe that strikes opponents in front.
+  m_Icon: {fileID: 0}
+  m_AttackType: 0
+  m_BaseDamage: 25
+  m_CriticalChance: 0.2
+  m_CriticalMultiplier: 1.8
+  m_CooldownTime: 1.4
+  m_StaminaCost: 15
+  m_Range: 4
+  m_WindupDelay: 0.15
+  m_AllowCharging: 1
+  m_MaxChargeTime: 1.2
+  m_MaxChargeDamageMultiplier: 2.2
+  m_AnimationTrigger: Attack
+  m_ProjectilePrefab: {fileID: 0}
+  m_ProjectileSpeed: 12
+  m_CastVfxPrefab: {fileID: 0}
+  m_ImpactVfxPrefab: {fileID: 0}
+  m_CastAudio: {fileID: 0}
+  m_HitAudio: {fileID: 0}

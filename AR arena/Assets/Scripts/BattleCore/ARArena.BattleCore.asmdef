@@ -1,0 +1,20 @@
+{
+  "name": "ARArena.BattleCore",
+  "references": [
+    "Fusion.Unity"
+  ],
+  "optionalUnityReferences": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Fusion.Runtime.dll",
+    "Fusion.Common.dll",
+    "Fusion.Log.dll"
+  ],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

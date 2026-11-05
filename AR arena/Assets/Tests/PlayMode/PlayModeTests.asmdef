@@ -1,0 +1,29 @@
+{
+  "name": "PlayModeTests",
+  "references": [
+    "UnityEngine.TestRunner",
+    "Fusion.Unity",
+    "ARArena.BattleCore",
+    "ARArena.Networking"
+  ],
+  "optionalUnityReferences": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Fusion.Runtime.dll",
+    "Fusion.Sockets.dll",
+    "Fusion.Common.dll",
+    "Fusion.Realtime.dll",
+    "Fusion.Log.dll",
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "testPlatforms": [
+    "PlayMode"
+  ]
+}
