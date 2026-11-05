@@ -6,6 +6,7 @@ using UnityEditor;
 using TMPro;
 using ARArena.Combat;
 using ARArena.UI;
+using ARArena.Networking;
 
 namespace ARArena.Editor
 {
@@ -111,14 +112,13 @@ namespace ARArena.Editor
             Undo.RegisterCreatedObjectUndo(netGo, "Setup Photon Fusion 2 Networking");
 
             var runnerHandler = netGo.AddComponent<ARArena.Networking.NetworkRunnerHandler>();
-            var battleManager = netGo.AddComponent<ARArena.Networking.NetworkBattleManager>();
             var hudAdapter = netGo.AddComponent<ARArena.Networking.NetworkHUDAdapter>();
 
-            // Ensure NetworkObject is attached to battle manager
-            if (netGo.GetComponent<Fusion.NetworkObject>() == null)
-            {
-                netGo.AddComponent<Fusion.NetworkObject>();
-            }
+            // NetworkBattleManager is a NetworkBehaviour and must reside on a separate GameObject from NetworkRunner
+            GameObject battleManagerGo = new GameObject("NetworkBattleManager");
+            battleManagerGo.transform.SetParent(netGo.transform);
+            battleManagerGo.AddComponent<Fusion.NetworkObject>();
+            var battleManager = battleManagerGo.AddComponent<ARArena.Networking.NetworkBattleManager>();
 
             // Attach NetworkCreatureBridge to existing creatures
             CreatureStats[] creatures = Object.FindObjectsByType<CreatureStats>();
@@ -134,11 +134,60 @@ namespace ARArena.Editor
                 }
             }
 
+            // Ensure Canvas has the complete Lobby UI wired to hudAdapter
+            Canvas canvas = Object.FindAnyObjectByType<Canvas>();
+            if (canvas != null)
+            {
+                SetupNetworkLobbyUI(canvas.gameObject, hudAdapter, runnerHandler);
+            }
+
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(
                 UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene());
 
             Selection.activeGameObject = netGo;
-            Debug.Log("<color=#00ff88><b>[AR Arena]</b> Photon Fusion 2 Networking components created and attached to creatures!</color>");
+            Debug.Log("<color=#00ff88><b>[AR Arena]</b> Photon Fusion 2 Networking & Lobby UI setup complete!</color>");
+        }
+
+        [MenuItem("Tools/AR Arena/Setup Network Lobby UI", false, 11)]
+        public static void SetupNetworkLobbyUIMenu()
+        {
+            Canvas canvas = Object.FindAnyObjectByType<Canvas>();
+            if (canvas == null)
+            {
+                GameObject canvasGo = new GameObject("BattleArena_Canvas");
+                Undo.RegisterCreatedObjectUndo(canvasGo, "Create Battle Canvas");
+                canvas = canvasGo.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+
+                CanvasScaler scaler = canvasGo.AddComponent<CanvasScaler>();
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1920, 1080);
+                scaler.matchWidthOrHeight = 0.5f;
+
+                canvasGo.AddComponent<GraphicRaycaster>();
+                canvasGo.AddComponent<ArenaHUDController>();
+
+                EnsureEventSystem(null);
+                Debug.Log("[AR Arena] Auto-created BattleArena_Canvas and EventSystem.");
+            }
+
+            var hudAdapter = Object.FindAnyObjectByType<NetworkHUDAdapter>();
+            var runnerHandler = Object.FindAnyObjectByType<NetworkRunnerHandler>();
+
+            if (hudAdapter == null || runnerHandler == null)
+            {
+                SetupPhotonFusion2Networking();
+                hudAdapter = Object.FindAnyObjectByType<NetworkHUDAdapter>();
+                runnerHandler = Object.FindAnyObjectByType<NetworkRunnerHandler>();
+            }
+            else
+            {
+                SetupNetworkLobbyUI(canvas.gameObject, hudAdapter, runnerHandler);
+            }
+
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(
+                UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene());
+            Debug.Log("<color=#00ff88><b>[AR Arena]</b> Network Lobby UI generated and wired successfully!</color>");
         }
 
         [MenuItem("Tools/AR Arena/Create Attack Button UI (In Current Canvas)", false, 11)]
@@ -928,6 +977,264 @@ namespace ARArena.Editor
                         "• <b>Hold & Release:</b> Charge Power Attack (2.2× Damage)\n" +
                         "• <b>[Spacebar]:</b> Bite & Claw (Melee)\n" +
                         "• <b>[F Key]:</b> Flame Burst (Homing Fireball Projectile)";
+        }
+
+        public static void SetupNetworkLobbyUI(GameObject canvasGo, NetworkHUDAdapter hudAdapter, NetworkRunnerHandler runnerHandler)
+        {
+            Transform canvas = canvasGo.transform;
+
+            // 1. Group existing Battle HUD items under Battle_HUD_Group
+            Transform existingHudGroup = canvas.Find("Battle_HUD_Group");
+            GameObject hudGroupGo;
+            if (existingHudGroup == null)
+            {
+                hudGroupGo = new GameObject("Battle_HUD_Group", typeof(RectTransform));
+                hudGroupGo.transform.SetParent(canvas, false);
+                RectTransform r = hudGroupGo.GetComponent<RectTransform>();
+                r.anchorMin = Vector2.zero;
+                r.anchorMax = Vector2.one;
+                r.sizeDelta = Vector2.zero;
+
+                string[] hudNames = { "Player_Status_Panel", "Target_Enemy_Panel", "AttackButton_0_BITE", "AttackButton_1_FIREBALL", "Battle_Instructions_Overlay" };
+                foreach (var name in hudNames)
+                {
+                    Transform item = canvas.Find(name);
+                    if (item != null) item.SetParent(hudGroupGo.transform, false);
+                }
+            }
+            else
+            {
+                hudGroupGo = existingHudGroup.gameObject;
+            }
+
+            // 2. Create Top Center Match Status Bar inside Battle_HUD_Group
+            Transform existingStatusBar = hudGroupGo.transform.Find("Match_Status_Bar");
+            if (existingStatusBar != null) Undo.DestroyObjectImmediate(existingStatusBar.gameObject);
+
+            GameObject statusBarGo = new GameObject("Match_Status_Bar", typeof(RectTransform), typeof(Image));
+            statusBarGo.transform.SetParent(hudGroupGo.transform, false);
+            RectTransform statusRect = statusBarGo.GetComponent<RectTransform>();
+            statusRect.anchorMin = new Vector2(0.5f, 1f);
+            statusRect.anchorMax = new Vector2(0.5f, 1f);
+            statusRect.pivot = new Vector2(0.5f, 1f);
+            statusRect.anchoredPosition = new Vector2(0f, -20f);
+            statusRect.sizeDelta = new Vector2(400f, 75f);
+            statusBarGo.GetComponent<Image>().color = new Color(0.06f, 0.08f, 0.12f, 0.88f);
+
+            // Turn Indicator Text
+            GameObject turnTextGo = new GameObject("Text_TurnIndicator", typeof(TextMeshProUGUI));
+            turnTextGo.transform.SetParent(statusBarGo.transform, false);
+            RectTransform turnRect = turnTextGo.GetComponent<RectTransform>();
+            turnRect.anchorMin = new Vector2(0, 0.45f);
+            turnRect.anchorMax = new Vector2(1, 1);
+            turnRect.sizeDelta = Vector2.zero;
+            TextMeshProUGUI turnText = turnTextGo.GetComponent<TextMeshProUGUI>();
+            turnText.alignment = TextAlignmentOptions.Center;
+            turnText.fontSize = 20;
+            turnText.fontStyle = FontStyles.Bold;
+            turnText.text = "<color=#00FF88>YOUR TURN</color>";
+
+            // Round Number & Timer Text
+            GameObject timerTextGo = new GameObject("Text_RoundTimer", typeof(TextMeshProUGUI));
+            timerTextGo.transform.SetParent(statusBarGo.transform, false);
+            RectTransform timerRect = timerTextGo.GetComponent<RectTransform>();
+            timerRect.anchorMin = new Vector2(0, 0);
+            timerRect.anchorMax = new Vector2(1, 0.48f);
+            timerRect.sizeDelta = Vector2.zero;
+            TextMeshProUGUI timerText = timerTextGo.GetComponent<TextMeshProUGUI>();
+            timerText.alignment = TextAlignmentOptions.Center;
+            timerText.fontSize = 18;
+            timerText.fontStyle = FontStyles.Bold;
+            timerText.text = "ROUND 1 • <color=#FFCC00>30.0s</color>";
+
+            // 3. Clear any existing Lobby / Waiting / GameOver panels to ensure clean rebuild
+            string[] panelsToClean = { "Lobby_Panel", "Waiting_Panel", "GameOver_Panel" };
+            foreach (var p in panelsToClean)
+            {
+                Transform oldPanel = canvas.Find(p);
+                if (oldPanel != null) Undo.DestroyObjectImmediate(oldPanel.gameObject);
+            }
+
+            // 4. Create Main Lobby Panel
+            GameObject lobbyGo = new GameObject("Lobby_Panel", typeof(RectTransform), typeof(Image));
+            lobbyGo.transform.SetParent(canvas, false);
+            RectTransform lobbyRect = lobbyGo.GetComponent<RectTransform>();
+            lobbyRect.anchorMin = new Vector2(0.5f, 0.5f);
+            lobbyRect.anchorMax = new Vector2(0.5f, 0.5f);
+            lobbyRect.pivot = new Vector2(0.5f, 0.5f);
+            lobbyRect.sizeDelta = new Vector2(500f, 430f);
+            lobbyGo.GetComponent<Image>().color = new Color(0.08f, 0.11f, 0.16f, 0.96f);
+
+            // Lobby Header
+            CreateTextElement(lobbyGo.transform, "Text_Title", "AR ARENA", 32, FontStyles.Bold, new Color(0f, 0.9f, 1f), new Vector2(0, 160), new Vector2(460, 45));
+            CreateTextElement(lobbyGo.transform, "Text_Subtitle", "MULTIPLAYER BATTLE LOBBY", 14, FontStyles.Normal, new Color(0.65f, 0.75f, 0.85f), new Vector2(0, 125), new Vector2(460, 25));
+
+            // Room Code Input Field
+            TMP_InputField roomInput = CreateInputField(lobbyGo.transform, "Input_RoomCode", "ENTER ROOM CODE (OPTIONAL)...", new Vector2(0, 55), new Vector2(380, 48));
+
+            // Buttons
+            Button hostBtn = CreateUIButton(lobbyGo.transform, "Btn_Host", "CREATE ROOM / HOST", new Color(0f, 0.65f, 0.42f), new Vector2(0, -15), new Vector2(380, 48));
+            Button joinBtn = CreateUIButton(lobbyGo.transform, "Btn_Join", "JOIN WITH CODE", new Color(0.15f, 0.4f, 0.9f), new Vector2(0, -75), new Vector2(380, 48));
+            Button quickBtn = CreateUIButton(lobbyGo.transform, "Btn_QuickPlay", "QUICK MATCH (AUTO)", new Color(0.35f, 0.38f, 0.45f), new Vector2(0, -135), new Vector2(380, 44));
+
+            // Status Text
+            TextMeshProUGUI statusText = CreateTextElement(lobbyGo.transform, "Text_Status", "Ready to connect to Photon Cloud.", 14, FontStyles.Normal, new Color(0.7f, 0.8f, 0.9f), new Vector2(0, -185), new Vector2(460, 30));
+
+            // 5. Create Waiting Panel
+            GameObject waitingGo = new GameObject("Waiting_Panel", typeof(RectTransform), typeof(Image));
+            waitingGo.transform.SetParent(canvas, false);
+            RectTransform waitRect = waitingGo.GetComponent<RectTransform>();
+            waitRect.anchorMin = new Vector2(0.5f, 0.5f);
+            waitRect.anchorMax = new Vector2(0.5f, 0.5f);
+            waitRect.pivot = new Vector2(0.5f, 0.5f);
+            waitRect.sizeDelta = new Vector2(460f, 280f);
+            waitingGo.GetComponent<Image>().color = new Color(0.08f, 0.11f, 0.16f, 0.96f);
+
+            CreateTextElement(waitingGo.transform, "Text_WaitTitle", "ROOM LOBBY", 26, FontStyles.Bold, new Color(0f, 0.9f, 1f), new Vector2(0, 95), new Vector2(420, 40));
+            TextMeshProUGUI waitCodeText = CreateTextElement(waitingGo.transform, "Text_RoomCode", "ROOM CODE: <color=#FFCC00><b>ARENA-1</b></color>", 22, FontStyles.Bold, Color.white, new Vector2(0, 40), new Vector2(420, 35));
+            TextMeshProUGUI waitStatusText = CreateTextElement(waitingGo.transform, "Text_WaitStatus", "Waiting for Player 2 to join match...", 16, FontStyles.Normal, new Color(0.8f, 0.85f, 0.9f), new Vector2(0, -5), new Vector2(420, 30));
+            Button cancelBtn = CreateUIButton(waitingGo.transform, "Btn_Cancel", "CANCEL MATCH", new Color(0.85f, 0.2f, 0.2f), new Vector2(0, -75), new Vector2(240, 44));
+
+            // 6. Create Game Over Panel
+            GameObject gameOverGo = new GameObject("GameOver_Panel", typeof(RectTransform), typeof(Image));
+            gameOverGo.transform.SetParent(canvas, false);
+            RectTransform overRect = gameOverGo.GetComponent<RectTransform>();
+            overRect.anchorMin = new Vector2(0.5f, 0.5f);
+            overRect.anchorMax = new Vector2(0.5f, 0.5f);
+            overRect.pivot = new Vector2(0.5f, 0.5f);
+            overRect.sizeDelta = new Vector2(480f, 290f);
+            gameOverGo.GetComponent<Image>().color = new Color(0.06f, 0.08f, 0.12f, 0.98f);
+
+            TextMeshProUGUI overTitle = CreateTextElement(gameOverGo.transform, "Text_OverTitle", "VICTORY!", 36, FontStyles.Bold, new Color(0f, 1f, 0.5f), new Vector2(0, 85), new Vector2(440, 45));
+            TextMeshProUGUI overSubtitle = CreateTextElement(gameOverGo.transform, "Text_OverSubtitle", "Congratulations! You defeated your opponent.", 16, FontStyles.Normal, new Color(0.85f, 0.9f, 0.95f), new Vector2(0, 25), new Vector2(440, 35));
+            Button returnBtn = CreateUIButton(gameOverGo.transform, "Btn_ReturnLobby", "RETURN TO LOBBY", new Color(0.15f, 0.4f, 0.9f), new Vector2(0, -75), new Vector2(260, 48));
+
+            // 7. Initial Active States
+            hudGroupGo.SetActive(false);
+            lobbyGo.SetActive(true);
+            waitingGo.SetActive(false);
+            gameOverGo.SetActive(false);
+
+            // 8. Wire SerializedObject references on NetworkHUDAdapter
+            if (hudAdapter != null)
+            {
+                SerializedObject so = new SerializedObject(hudAdapter);
+                so.FindProperty("m_RunnerHandler").objectReferenceValue = runnerHandler;
+                so.FindProperty("m_LobbyPanel").objectReferenceValue = lobbyGo;
+                so.FindProperty("m_RoomCodeInput").objectReferenceValue = roomInput;
+                so.FindProperty("m_HostButton").objectReferenceValue = hostBtn;
+                so.FindProperty("m_JoinButton").objectReferenceValue = joinBtn;
+                so.FindProperty("m_QuickPlayButton").objectReferenceValue = quickBtn;
+                so.FindProperty("m_StatusText").objectReferenceValue = statusText;
+
+                so.FindProperty("m_WaitingPanel").objectReferenceValue = waitingGo;
+                so.FindProperty("m_WaitingRoomCodeText").objectReferenceValue = waitCodeText;
+                so.FindProperty("m_WaitingStatusText").objectReferenceValue = waitStatusText;
+                so.FindProperty("m_CancelWaitingButton").objectReferenceValue = cancelBtn;
+
+                so.FindProperty("m_BattleHUDGroup").objectReferenceValue = hudGroupGo;
+                so.FindProperty("m_TurnIndicatorText").objectReferenceValue = turnText;
+                so.FindProperty("m_RoundTimerText").objectReferenceValue = timerText;
+                so.FindProperty("m_RoundNumberText").objectReferenceValue = timerText;
+
+                so.FindProperty("m_GameOverPanel").objectReferenceValue = gameOverGo;
+                so.FindProperty("m_GameOverTitleText").objectReferenceValue = overTitle;
+                so.FindProperty("m_GameOverSubtitleText").objectReferenceValue = overSubtitle;
+                so.FindProperty("m_ReturnToLobbyButton").objectReferenceValue = returnBtn;
+
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        private static TextMeshProUGUI CreateTextElement(Transform parent, string name, string text, float fontSize, FontStyles style, Color color, Vector2 pos, Vector2 size)
+        {
+            GameObject go = new GameObject(name, typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            RectTransform r = go.GetComponent<RectTransform>();
+            r.anchoredPosition = pos;
+            r.sizeDelta = size;
+            TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = style;
+            tmp.color = color;
+            tmp.alignment = TextAlignmentOptions.Center;
+            return tmp;
+        }
+
+        private static Button CreateUIButton(Transform parent, string name, string label, Color bgColor, Vector2 pos, Vector2 size)
+        {
+            GameObject btnGo = new GameObject(name, typeof(Image), typeof(Button));
+            btnGo.transform.SetParent(parent, false);
+            RectTransform r = btnGo.GetComponent<RectTransform>();
+            r.anchoredPosition = pos;
+            r.sizeDelta = size;
+            btnGo.GetComponent<Image>().color = bgColor;
+
+            Button btn = btnGo.GetComponent<Button>();
+            ColorBlock cb = btn.colors;
+            cb.highlightedColor = bgColor * 1.15f;
+            cb.pressedColor = bgColor * 0.85f;
+            btn.colors = cb;
+
+            GameObject textGo = new GameObject("Text", typeof(TextMeshProUGUI));
+            textGo.transform.SetParent(btnGo.transform, false);
+            RectTransform tr = textGo.GetComponent<RectTransform>();
+            tr.anchorMin = Vector2.zero;
+            tr.anchorMax = Vector2.one;
+            tr.sizeDelta = Vector2.zero;
+
+            TextMeshProUGUI tmp = textGo.GetComponent<TextMeshProUGUI>();
+            tmp.text = label;
+            tmp.fontSize = 16f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = Color.white;
+            tmp.alignment = TextAlignmentOptions.Center;
+
+            return btn;
+        }
+
+        private static TMP_InputField CreateInputField(Transform parent, string name, string placeholderText, Vector2 pos, Vector2 size)
+        {
+            GameObject inputGo = new GameObject(name, typeof(Image), typeof(TMP_InputField));
+            inputGo.transform.SetParent(parent, false);
+            RectTransform r = inputGo.GetComponent<RectTransform>();
+            r.anchoredPosition = pos;
+            r.sizeDelta = size;
+            inputGo.GetComponent<Image>().color = new Color(0.04f, 0.06f, 0.09f, 0.9f);
+
+            TMP_InputField inputField = inputGo.GetComponent<TMP_InputField>();
+
+            // Text
+            GameObject textGo = new GameObject("Text", typeof(TextMeshProUGUI));
+            textGo.transform.SetParent(inputGo.transform, false);
+            RectTransform tr = textGo.GetComponent<RectTransform>();
+            tr.anchorMin = Vector2.zero;
+            tr.anchorMax = Vector2.one;
+            tr.sizeDelta = new Vector2(-20, -10);
+            TextMeshProUGUI textComp = textGo.GetComponent<TextMeshProUGUI>();
+            textComp.fontSize = 18f;
+            textComp.color = new Color(0f, 0.95f, 1f);
+            textComp.alignment = TextAlignmentOptions.Center;
+
+            // Placeholder
+            GameObject phGo = new GameObject("Placeholder", typeof(TextMeshProUGUI));
+            phGo.transform.SetParent(inputGo.transform, false);
+            RectTransform phr = phGo.GetComponent<RectTransform>();
+            phr.anchorMin = Vector2.zero;
+            phr.anchorMax = Vector2.one;
+            phr.sizeDelta = new Vector2(-20, -10);
+            TextMeshProUGUI phComp = phGo.GetComponent<TextMeshProUGUI>();
+            phComp.text = placeholderText;
+            phComp.fontSize = 15f;
+            phComp.fontStyle = FontStyles.Italic;
+            phComp.color = new Color(0.5f, 0.55f, 0.65f, 0.8f);
+            phComp.alignment = TextAlignmentOptions.Center;
+
+            inputField.textComponent = textComp;
+            inputField.placeholder = phComp;
+
+            return inputField;
         }
 
         private static Material GetOrCreateMaterial(string matName, Color color)

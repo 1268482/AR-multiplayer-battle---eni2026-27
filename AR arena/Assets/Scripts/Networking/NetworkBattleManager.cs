@@ -54,14 +54,20 @@ namespace ARArena.Networking
 
         private void Awake()
         {
-            if (Instance != null && Instance != this)
+            if (Instance == null)
             {
-                Destroy(gameObject);
-                return;
+                Instance = this;
             }
-            Instance = this;
             m_Config = new BattleConfig();
             m_Chart = new ElementChart();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
         }
 
         public override void Spawned()

@@ -60,6 +60,10 @@ namespace ARArena.Networking
             if (result.Ok)
             {
                 OnStatusMessageEvent?.Invoke(m_Runner, $"Session '{room}' started as {mode}");
+                if (m_Runner.IsServer)
+                {
+                    EnsureBattleManagerSpawned();
+                }
             }
             else
             {
@@ -69,7 +73,19 @@ namespace ARArena.Networking
             return result;
         }
 
-        public async void JoinOrCreateRoom()
+        public async void HostGame(string roomName = null)
+        {
+            string room = string.IsNullOrWhiteSpace(roomName) ? GenerateRandomRoomCode() : roomName.Trim().ToUpperInvariant();
+            await StartSession(GameMode.Host, room);
+        }
+
+        public async void JoinGame(string roomName)
+        {
+            string room = string.IsNullOrWhiteSpace(roomName) ? m_DefaultSessionName : roomName.Trim().ToUpperInvariant();
+            await StartSession(GameMode.Client, room);
+        }
+
+        public async void QuickPlay()
         {
             await StartSession(m_DefaultGameMode, m_DefaultSessionName);
         }
@@ -82,17 +98,60 @@ namespace ARArena.Networking
             }
         }
 
+        private void EnsureBattleManagerSpawned()
+        {
+            if (NetworkBattleManager.Instance == null && m_Runner != null && m_Runner.IsServer)
+            {
+                var prefab = Resources.Load<NetworkObject>("NetworkBattleManager");
+                if (prefab != null)
+                {
+                    m_Runner.Spawn(prefab);
+                    Debug.Log("[NetworkRunnerHandler] Host spawned NetworkBattleManager from Resources.");
+                }
+                else
+                {
+                    Debug.LogError("[NetworkRunnerHandler] NetworkBattleManager prefab could not be loaded from Resources!");
+                }
+            }
+        }
+
+        private static string GenerateRandomRoomCode()
+        {
+            const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            var random = new System.Random();
+            char[] code = new char[5];
+            for (int i = 0; i < code.Length; i++)
+            {
+                code[i] = chars[random.Next(chars.Length)];
+            }
+            return new string(code);
+        }
+
         #region INetworkRunnerCallbacks
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
         {
             Debug.Log($"[NetworkRunnerHandler] Player Joined: {player.PlayerId}");
             OnPlayerJoinedEvent?.Invoke(runner, player);
+
+            if (runner.IsServer)
+            {
+                EnsureBattleManagerSpawned();
+                if (NetworkBattleManager.Instance != null)
+                {
+                    NetworkBattleManager.Instance.HandlePlayerJoined(player);
+                }
+            }
         }
 
         public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
         {
             Debug.Log($"[NetworkRunnerHandler] Player Left: {player.PlayerId}");
             OnPlayerLeftEvent?.Invoke(runner, player);
+
+            if (runner.IsServer && NetworkBattleManager.Instance != null)
+            {
+                NetworkBattleManager.Instance.HandlePlayerLeft(player);
+            }
         }
 
         public void OnInput(NetworkRunner runner, NetworkInput input)

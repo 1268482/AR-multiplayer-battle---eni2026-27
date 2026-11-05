@@ -4,12 +4,6 @@ using ARArena.BattleCore.Data;
 
 namespace ARArena.BattleCore.State
 {
-    // 19 words: Element(1), BaseAtk(1), BaseHp(1), BaseSpeed(1), SignatureStatus(1),
-    //            CurrentHp(1), MaxHp(1), FormIndex(1), BarrierPoints(1),
-    //            Skill1Count(1), Skill2Stacks(1), Skill3UsesLeft(1), PoiseExtraStacks(1),
-    //            StatusBurn(1), StatusPetrify(1), StatusPoise(1), StatusBarrier(1), StatusRigid(1),
-    //            IsBracing(1)
-    [NetworkStructWeaved(19)]
     public struct CreatureState : INetworkStruct
     {
         public ElementType Element;
@@ -123,10 +117,6 @@ namespace ARArena.BattleCore.State
         }
     }
 
-    // 86 words: 4×CreatureState(4×19=76) + ActiveIndex(1) + Magic(1)
-    //           + UsedFreeSkill3(1) + UsedNullifyLethal(1) + UsedSkipEnemyTurn(1) + UsedBraceBreaker(1)
-    //           + TurnSkippedThisRound(1) + PendingSkipNextTurn(1) + NullifyLethalActiveThisRound(1) + SkipBurnThisRound(1)
-    [NetworkStructWeaved(86)]
     public struct PlayerState : INetworkStruct
     {
         public CreatureState Creature0;
